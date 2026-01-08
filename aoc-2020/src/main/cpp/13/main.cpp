@@ -1,5 +1,5 @@
-#include "../utils.h"
 #include "../gmpxx.h"
+#include "../utils.h"
 #include <regex>
 
 using Num = mpz_class;
