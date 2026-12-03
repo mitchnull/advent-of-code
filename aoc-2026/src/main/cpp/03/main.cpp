@@ -1,6 +1,6 @@
 #include "../utils.h"
 
-using Num = int64_t;
+using Num = int32_t;
 using Board = Grid<>;
 
 static std::pair<Num, Num>
@@ -9,8 +9,13 @@ solve(const Board &board) {
   for (int y = 0; y < board.h(); ++y) {
     for (int x = 0; x < board.w(); ++x) {
       if (board[x, y] == '#') {
-        for (int w = 1; x + w < board.w() && y + w < board.h(); ++w) {
-          res1 += board[x + w, y] == '#' && board[x, y + w] == '#' && board[x + w, y + w] == '#';
+        for (int dx = 1; x + dx < board.w(); ++dx) {
+          for (int dy = 0; y + dy < board.h(); ++dy) {
+            if (board[x + dx, y + dy] == '#' && board[x + dx - dy, y + dy + dx] == '#' && board[x - dy, y + dx] == '#') {
+              res1 += dy == 0;
+              ++res2;
+            }
+          }
         }
       }
     }
