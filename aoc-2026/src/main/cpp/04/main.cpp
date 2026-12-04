@@ -5,7 +5,7 @@ using Num = int32_t;
 /* ------------------------------------------------------------------------ */
 
 static Num
-matches(sv code, string pattern) {
+matches(string_view code, string pattern) {
   for (int p = 0; p < code.size(); p += pattern.size()) {
     for (int i = 0; i < pattern.size() && p + i < code.size(); ++i) {
       if (code[p + i] == '?' || code[p + i] == pattern[i]) {
@@ -21,7 +21,7 @@ matches(sv code, string pattern) {
 }
 
 static Num
-solve1(sv code) {
+solve1(string_view code) {
   for (int i = 1; i < code.size(); ++i) {
     auto pattern = string(i, '?');
     if (matches(code, pattern)) {
