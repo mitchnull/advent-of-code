@@ -1,60 +1,38 @@
 #include "../utils.h"
+#include <algorithm>
 
 using Num = int64_t;
 
 /* ------------------------------------------------------------------------ */
 
-#define WPD "roygbv"
-static constexpr const char *WP = WPD;
-static constexpr const int N = sizeof(WPD) - 1;
+static constexpr const char WP[] = "roygbv";
+static constexpr const int N = sizeof(WP) - 1;
 
-using Map = std::unordered_map<char, int>;
-
-static char
-getWp(int idx) {
-  return WP[(idx + N) % N];
+static constexpr int
+idx(char c) {
+  return std::find(std::begin(WP), std::end(WP), c) - std::begin(WP);
 }
 
-static int
-idx(char c, int from) {
-  for (int i = 0; ; ++i) {
-    if (getWp(from + i) == c) {
-      return i;
-    }
-  }
+static constexpr int
+dist(std::pair<char, char> p) {
+  return (idx(p.second) - idx(p.first) - 1 + N) % N + 1;
 }
 
-static int
-dist(char from, char to) {
-  return idx(to, idx(from, 0) + 1) + 1;
+static Num
+solve1(std::string_view path) {
+  return ranges::fold_left(path | views::pairwise | views::transform(::dist), dist({'r', path.front()}) , std::plus<>{});
 }
 
 int
 main() {
+  println("{}", N);
   std::string path;
   std::cin >> path;
-  Num res1{}, res2{};
-  Map counts;
 
-  char p = 'r';
-  for (char n: path) {
-    res1 += dist(p, n);
-    ++counts[n];
-    p = n;
-  }
+  Num res1 = solve1(path);
 
-  p = 'r';
-  for (int i = 0; i < path.size(); ++i) {
-    for (int ii = idx(p, 0); ; --ii) {
-      char n = getWp(ii);
-      if (counts[n] > 0) {
-        --counts[n];
-        res2 += dist(p, n);
-        p = n;
-        break;
-      }
-    }
-  }
+  ranges::sort(path, [](auto a, auto b) { return (N - idx(a)) % N < (N - idx(b)) % N; });
+  Num res2 = solve1(path);
 
   println("1: {}", res1);
   println("2: {}", res2);
