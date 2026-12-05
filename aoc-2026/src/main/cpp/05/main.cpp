@@ -61,23 +61,12 @@ parse(string_view op) {
 }
 
 static void
-eval1(Num n, const V& v, int d, M& m) {
-  m.insert(n);
-  if (d <= 0) {
+eval(Num n, const V& v, int d, M& m) {
+  if (n > 9999 || (!m.insert(n).second && d < 0) || d == 0) {
     return;
   }
   for (const auto &op : v) {
-    eval1(op(n), v, d - 1, m);
-  }
-}
-
-static void
-eval2(Num n, const V& v, M& m) {
-  if (n > 9999 || !m.insert(n).second) {
-    return;
-  }
-  for (const auto &op : v) {
-    eval2(op(n), v, m);
+    eval(op(n), v, d - 1, m);
   }
 }
 
@@ -90,11 +79,11 @@ main() {
   }
 
   M m;
-  eval1(0, v, 3, m);
+  eval(0, v, 3, m);
   Num res1 = std::accumulate(m.begin(), m.end(), 0);
 
   m.clear();
-  eval2(0, v, m);
+  eval(0, v, -1, m);
   Num res2 = std::accumulate(m.begin(), m.end(), 0);
 
   println("1: {}", res1);
