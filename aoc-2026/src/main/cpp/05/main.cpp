@@ -20,79 +20,81 @@ octo(Num n) {
 }
 
 static Num
-repl(Num n, int from, int to) {
+repl(Num n, char from, char to) {
   std::stringstream ss;
   ss << n;
   string s;
   ss >> s;
-  std::replace(s.begin(), s.end(), '0' + from, '0' + to);
+  std::replace(s.begin(), s.end(), from, to);
   ss.clear();
   ss << s;
   ss >> n;
   return n;
 }
 
-static V
-parse(string_view line) {
-  if (line == "[9] [*9] [/2] [1->9] [oct] [bksp]") {
-    return {
-      [](Num n) { return n * 10 + 9; },
-      [](Num n) { return n * 9; },
-      [](Num n) { return n / 2; },
-      [](Num n) { return repl(n, 1, 9); },
-      [](Num n) { return octo(n); },
-      [](Num n) { return n / 10; },
-    };
-  } else if (line == "[/3] [7] [*9] [0->1] [9] [*6] [bksp] [1->9] [oct]") {
-    return {
-      [](Num n) { return n / 3; },
-      [](Num n) { return n * 10 + 7; },
-      [](Num n) { return n * 9; },
-      [](Num n) { return repl(n, 0, 1); },
-      [](Num n) { return n * 10 + 9; },
-      [](Num n) { return n * 6; },
-      [](Num n) { return n / 10; },
-      [](Num n) { return repl(n, 1, 9); },
-      [](Num n) { return octo(n); },
-    };
-  } else if (line == "[6] [oct] [*5] [0->3] [1->9] [*9] [bksp] [/2] [9]") {
-    return {
-      [](Num n) { return n * 10 + 6; },
-      [](Num n) { return octo(n); },
-      [](Num n) { return n * 5; },
-      [](Num n) { return repl(n, 0, 3); },
-      [](Num n) { return repl(n, 1, 9); },
-      [](Num n) { return n * 9; },
-      [](Num n) { return n / 10; },
-      [](Num n) { return n / 2; },
-      [](Num n) { return n * 10 + 9; },
-    };
+static F
+parse(string_view op) {
+  switch (op[1]) {
+    case '*': {
+      int m = op[2] - '0';
+      return [=](Num n) { return n * m; };
+    }
+    case '/': {
+      int m = op[2] - '0';
+      return [=](Num n) { return n / m; };
+    }
+    case 'o': {
+      return ::octo;
+    }
+    case 'b': {
+      return [](Num n) { return n / 10; };
+    }
   }
-  return {};
+  if (op[2] == '-') {
+    char f = op[1];
+    char t = op[4];
+    return [=](Num n) { return repl(n, f, t); };
+  } else {
+    int m = op[1] - '0';
+    return [=](Num n) { return n * 10 + m; };
+  }
 }
 
 static void
-eval(const V& v, Num n, int d, M& m) {
-  if (n > 9999 || !m.insert(n).second || d <= 0) {
+eval1(Num n, const V& v, int d, M& m) {
+  m.insert(n);
+  if (d <= 0) {
     return;
   }
   for (const auto &op : v) {
-    eval(v, op(n), d - 1, m);
+    eval1(op(n), v, d - 1, m);
+  }
+}
+
+static void
+eval2(Num n, const V& v, M& m) {
+  if (n > 9999 || !m.insert(n).second) {
+    return;
+  }
+  for (const auto &op : v) {
+    eval2(op(n), v, m);
   }
 }
 
 int
 main() {
-  std::string line;
-  std::getline(std::cin, line);
-  V v = parse(line);
+  V v;
+  string op;
+  while (std::cin >> op) {
+    v.push_back(parse(op));
+  }
 
   M m;
-  eval(v, 0, 3, m);
+  eval1(0, v, 3, m);
   Num res1 = std::accumulate(m.begin(), m.end(), 0);
 
   m.clear();
-  eval(v, 0, std::numeric_limits<int>::max(), m);
+  eval2(0, v, m);
   Num res2 = std::accumulate(m.begin(), m.end(), 0);
 
   println("1: {}", res1);
