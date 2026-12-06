@@ -1,12 +1,12 @@
 #include <deque>
-#include <map>
-#include <set>
+#include <unordered_map>
+#include <unordered_set>
 #include "../utils.h"
 
 using Num = int32_t;
-using Nodes = std::set<Num>;
-using Graph = std::map<Num, Nodes>;
-using Map = std::map<Num, Pos>;
+using Nodes = std::unordered_set<Num>;
+using Graph = std::unordered_map<Num, Nodes>;
+using Map = std::unordered_map<Num, Pos>;
 using Q = std::deque<Num>;
 using Board = Grid<Num>;
 
@@ -28,6 +28,21 @@ findPos(const Map& m, const Board& b, Nodes nbs) {
   }
   println("failure");
   abort();
+}
+
+static Pos
+trans(Pos p) {
+  return {p.y, p.x};
+}
+
+static Pos
+flip(Pos p, int h) {
+  return {p.x, h - p.y - 1};
+}
+
+static Pos
+flop(Pos p, int w) {
+  return {w - p.x - 1, p.y};
 }
 
 /* ------------------------------------------------------------------------ */
@@ -52,7 +67,6 @@ main() {
   Map m;
   Q q;
   auto corner = std::find_if(g.begin(), g.end(), [](const auto &n) { return n.second.size() == 2; });
-  println("### size: {}, w: {},  corner: {} -> {}", g.size(), w, corner->first, corner->second);
   m[corner->first] = Pos{0, 0};
   b[0, 0] = corner->first;
   q.push_back(corner->first);
@@ -69,9 +83,24 @@ main() {
       q.push_back(pp);
     }
   }
-
   println("1: {}", b[w / 2, w / 2]);
-  println("2: {},{}", 0, 0);
 
+  for (auto op : std::vector<std::function<Pos(Pos)>>{
+      [&](Pos p) { return p; },
+      [&](Pos p) { return trans(p); },
+      [&](Pos p) { return flip(p, w); },
+      [&](Pos p) { return flip(trans(p), w); },
+      [&](Pos p) { return flop(p, w); },
+      [&](Pos p) { return flop(trans(p), w); },
+      [&](Pos p) { return flop(flip(p, w), w); },
+      [&](Pos p) { return flop(flip(trans(p), w), w); },
+      }) {
+    Dir offset = op(m[1]) - Pos{47, 30};
+    if (op(m[2]) - offset == Pos{29, 59} && op(m[3]) - offset ==  Pos{56, 35}) {
+      Pos res2 = op(m[2026]) - offset;
+      println("2: {},{}", res2.x, res2.y);
+      return 0;
+    }
+  }
   return 0;
 }
