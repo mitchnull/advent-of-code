@@ -3,6 +3,7 @@
 #include <regex>
 #include <string>
 #include <unordered_map>
+#include <z3++.h>
 #include "../utils.h"
 
 using uint = std::uint32_t;
@@ -13,6 +14,7 @@ static const auto R_BETWEEN = std::regex("([A-Z]*) is between ([A-Z]*) and ([A-Z
 
 using Map = std::unordered_map<string, Pos>;
 using V = std::vector<string>;
+using Exprs = std::unordered_map<string, z3::expr>;
 
 bool
 process(string text, Map& m) {
@@ -47,38 +49,79 @@ process(string text, Map& m) {
   return false;
 }
 
+static z3::expr
+create(z3::context& ctx, Exprs& exprs, string_view label, string_view coord) {
+  auto name = std::format("{}_{}", label, coord);
+  if (auto it = exprs.find(name); it != exprs.end()) {
+    return it->second;
+  }
+  z3::expr e = ctx.real_const(name.c_str());
+  println("(declare-const {}_{} Real)", label, coord);
+  exprs.emplace(name, e);
+  return e;
+}
+
+static Pos
+solve2(const V& lines) {
+  z3::context ctx;
+  z3::solver s{ctx};
+
+  Exprs exprs;
+
+  std::smatch match;
+  for (const auto& text : lines) {
+    if (std::regex_match(text, match, R_AT)) {
+      z3::expr x = create(ctx, exprs, match[1].str(), "x");
+      z3::expr y = create(ctx, exprs, match[1].str(), "y");
+      s.add(x == std::stoi(match[2]));
+      println("(assert (= {}_x {}))", match[1].str(), std::stoi(match[2]));
+      s.add(y == std::stoi(match[3]));
+      println("(assert (= {}_y {}))", match[1].str(), std::stoi(match[3]));
+    } else if (std::regex_match(text, match, R_FROM)) {
+      z3::expr x = create(ctx, exprs, match[1].str(), "x");
+      z3::expr y = create(ctx, exprs, match[1].str(), "y");
+      z3::expr fx = create(ctx, exprs, match[4].str(), "x");
+      z3::expr fy = create(ctx, exprs, match[4].str(), "y");
+      s.add(x == fx + std::stoi(match[2]));
+      println("(assert (= {}_x (+ {}_x {})))", match[1].str(), match[4].str(), std::stoi(match[2]));
+      s.add(y == fy + std::stoi(match[3]));
+      println("(assert (= {}_y (+ {}_y {})))", match[1].str(), match[4].str(), std::stoi(match[3]));
+    } else if (std::regex_match(text, match, R_BETWEEN)) {
+      z3::expr x = create(ctx, exprs, match[1].str(), "x");
+      z3::expr y = create(ctx, exprs, match[1].str(), "y");
+      z3::expr x2 = create(ctx, exprs, match[2].str(), "x");
+      z3::expr y2 = create(ctx, exprs, match[2].str(), "y");
+      z3::expr x3 = create(ctx, exprs, match[3].str(), "x");
+      z3::expr y3 = create(ctx, exprs, match[3].str(), "y");
+      s.add(x == (x2 + x3) / 2);
+      println("(assert (= {}_x (/ (+ {}_x {}_x) 2)))", match[1].str(), match[2].str(), match[3].str());
+      s.add(y == (y2 + y3) / 2);
+      println("(assert (= {}_y (/ (+ {}_y {}_y) 2)))", match[1].str(), match[2].str(), match[3].str());
+    }
+  }
+  println("(check-sat)");
+  println("(get-value (X_x X_y))");
+  s.check();
+  z3::expr x = exprs.find("A_x")->second;
+  z3::expr y = exprs.find("A_y")->second;
+  auto model = s.get_model();
+  std::cout << "### x: " << model.eval(x).as_int64() << "\n";
+  std::cout << "### y: " << model.eval(y).as_int64() << "\n";
+  return Pos{(int)model.eval(x).as_int64(), (int)model.eval(y).as_int64()};
+}
+
 int
 main() {
-  Map m;
-
   V lines;
   std::string line;
   while (std::getline(std::cin, line)) {
     lines.push_back(line);
   }
 
-  bool changed = true;
-  while (changed && !lines.empty() && (!m.contains("SHOVEL") || !m.contains("X"))) {
-    changed = false;
-    for (auto it = lines.begin(); it != lines.end(); ) {
-      if (process(*it, m)) {
-        changed = true;
-        lines.erase(it);
-      } else {
-        ++it;
-      }
-    }
-  }
-  println("### lines: {}, SHOVEL: {}, X: {}", lines.size(), m.contains("SHOVEL"), m.contains("X"));
-  
-  Pos res1 = m["SHOVEL"];
-  println("1: {},{}", res1.x, res1.y);
+  // Pos res1 = m["SHOVEL"];
+  // println("1: {},{}", res1.x, res1.y);
 
-  for (auto [k, v] : m) {
-    println("{}: {}", k, v);
-  }
-
-  Pos res2 = m["X"];
+  Pos res2 = solve2(lines);
   println("2: {},{}", res2.x, res2.y);
 
   return 0;
