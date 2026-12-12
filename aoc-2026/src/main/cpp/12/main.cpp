@@ -7,19 +7,9 @@ using Num = int64_t;
 
 using Routes = std::unordered_map<int, std::unordered_map<int, Num>>;
 
-struct Tile {
-  Routes routes;
-};
-
 using Board = Grid<>;
-using Tiles = std::unordered_map<char, Tile>;
-
-struct RecMun {
-  Board rec;
-  Board mun;
-};
-
-using Boards = std::unordered_map<char, RecMun>;
+using Tiles = std::unordered_map<char, Routes>;
+using Boards = std::unordered_map<char, Board>;
 
 struct NodeMun {
   Pos pos;
@@ -38,7 +28,6 @@ struct std::hash<PosSide> {
   std::size_t operator()(const PosSide &ps) const { return hashCombine(std::hash<Pos>{}(ps.pos), ps.side); }
 };
 
-
 struct NodeRec {
   PosSide ps;
   Num len;
@@ -51,9 +40,9 @@ using LensRec = std::unordered_map<PosSide, Num>;
 
 /* ------------------------------------------------------------------------ */
 
-static Tile
+static Routes
 solveMun(const Board& b) {
-  Tile res;
+  Routes res;
   const int H = b.w() / 2;
   std::vector<Pos> sides;
   for (Dir d : DIRS) {
@@ -78,16 +67,16 @@ solveMun(const Board& b) {
     }
     for (int j = i + 1; j < 4; ++j) {
       if (auto it = lens.find(sides[j]); it != lens.end()) {
-        res.routes[i][j] = res.routes[j][i] = it->second;
+        res[i][j] = res[j][i] = it->second;
       }
     }
   }
   return res;
 }
 
-static Tile
+static Routes
 solveRec(const Board& b, const Tiles& tiles) {
-  Tile res;
+  Routes res;
   const int H = b.w() / 2;
   std::vector<PosSide> sides;
   for (int i = 0; i < 4; ++i) {
@@ -105,7 +94,7 @@ solveRec(const Board& b, const Tiles& tiles) {
         }
         PosSide pp = {n.ps.pos, k};
         if (auto tt = tiles.find(b[n.ps.pos]); tt != tiles.end()) {
-          if (auto st = tt->second.routes.find(n.ps.side); st != tt->second.routes.end()) {
+          if (auto st = tt->second.find(n.ps.side); st != tt->second.end()) {
             if (auto dt = st->second.find(pp.side); dt != st->second.end()) {
               Num nl = n.len + dt->second;
               if (auto it = lens.find(pp); it != lens.end() && nl >= it->second) {
@@ -129,7 +118,7 @@ solveRec(const Board& b, const Tiles& tiles) {
     }
     for (int j = i + 1; j < 4; ++j) {
       if (auto it = lens.find(sides[j]); it != lens.end()) {
-        res.routes[i][j] = res.routes[j][i] = it->second;
+        res[i][j] = res[j][i] = it->second;
       }
     }
   }
@@ -141,7 +130,7 @@ solveRec(const Board& b, const Tiles& tiles) {
 
 int
 main() {
-  Boards bs;
+  Boards muns, recs;
   string line, str;
   std::vector<string> lines;
   while (std::cin >> line >> str) {
@@ -151,43 +140,29 @@ main() {
     while (std::getline(std::cin, line) && !line.empty()) {
       lines.push_back(line);
     }
-    auto rec = Board(lines);
+    recs.emplace(str[1], Board(lines));
     lines.clear();
 
     while (std::getline(std::cin, line) && !line.empty()) {
       lines.push_back(line);
     }
-    auto mun = Board(lines);
+    muns.emplace(str[1], Board(lines));
     lines.clear();
-    bs.emplace(str[1], RecMun{std::move(rec), std::move(mun)});
   }
 
   Tiles tiles;
-  for (auto [k, v] : bs) {
-    println("Room \"{}\":", k);
-    println();
-    println("{}", v.rec);
-    println("{}", v.mun);
-    println();
-    Tile t = solveMun(v.mun);
-    tiles.emplace(k, t);
-    for (const auto& [i, ftl] : t.routes) {
-      for (const auto& [j, len] : ftl) {
-        print("{}{} = {} ", i, j, len);
-      }
-    }
-    println();
+  for (const auto& [k, v] : muns) {
+    tiles.emplace(k, solveMun(v));
   }
 
   for (int i = 0 ; i < 9; ++i) {
     Tiles nt;
-    for (auto [k, v] : tiles) {
-      nt[k] = solveRec(bs.at(k).rec, tiles);
+    for (const auto& [k, v] : tiles) {
+      nt[k] = solveRec(recs.at(k), tiles);
     }
     std::swap(tiles, nt);
-    println("{}", tiles['T'].routes[3][1]);
   }
-  println("2: {}", tiles['T'].routes[3][1]);
+  println("1: {}", tiles['T'][3][1]);
 
   return 0;
 }
