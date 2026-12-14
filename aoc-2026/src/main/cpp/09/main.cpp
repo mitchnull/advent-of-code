@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <unordered_set>
 #include "../utils.h"
 
 using Num = int64_t;
@@ -24,21 +25,6 @@ cost(char t) {
   }
   return 0;
 }
-
-static char
-next(char t) {
-  switch (t) {
-    case '.': return '|';
-    case '|': return '-';
-    case '-': return 'F';
-    case 'F': return '7';
-    case '7': return 'L';
-    case 'L': return 'J';
-    case 'J': return '.';
-  }
-  return 0;
-}
-
 
 static Num cost(const Board &b) {
   return ranges::fold_left(b.iter() | views::transform([](auto it) { return cost(it.v) * (1000 * it.x + it.y + 1); }), 0, std::plus<>{});
@@ -85,6 +71,37 @@ findPipe(const Board& b, int x, int y) {
     }
   }
   return '.';
+}
+
+static Board
+solve1(Board b) {
+  for (bool changed = true; changed; ) {
+    changed = false;
+    for (int y = 0; y < b.h(); ++y) {
+      for (int x = 0; x < b.w(); ++x) {
+        if (b[x, y] == '.') {
+          changed |= (b[x, y] = findPipe(b, x, y)) != '.';
+        }
+      }
+    }
+  }
+  return b;
+}
+
+/* ------------------------------------------------------------------------ */
+
+static char
+next(char t) {
+  switch (t) {
+    case '.': return '|';
+    case '|': return '-';
+    case '-': return 'F';
+    case 'F': return '7';
+    case '7': return 'L';
+    case 'L': return 'J';
+    case 'J': return '.';
+  }
+  return 0;
 }
 
 static bool
@@ -158,19 +175,17 @@ isValid(const Board& b, int x, int y, char t) {
   return '.';
 }
 
-static Board
-solve1(Board b) {
-  for (bool changed = true; changed; ) {
-    changed = false;
-    for (int y = 0; y < b.h(); ++y) {
-      for (int x = 0; x < b.w(); ++x) {
-        if (b[x, y] == '.') {
-          changed |= (b[x, y] = findPipe(b, x, y)) != '.';
-        }
-      }
-    }
+static std::pair<Dir, Dir>
+dirs(char t) {
+  switch (t) {
+    case '|': return std::make_pair(DIRS[0], DIRS[2]);
+    case '-': return std::make_pair(DIRS[1], DIRS[3]);
+    case 'F': return std::make_pair(DIRS[1], DIRS[2]);
+    case '7': return std::make_pair(DIRS[2], DIRS[3]);
+    case 'L': return std::make_pair(DIRS[0], DIRS[1]);
+    case 'J': return std::make_pair(DIRS[0], DIRS[3]);
+    default: return {};
   }
-  return b;
 }
 
 static char
@@ -183,29 +198,45 @@ next(const Board& b, Pos p) {
   return '.';
 }
 
-static bool
-isSingleLoop(const Board& b) {
-  return false;
+static Num
+loopLen(const Board& b, Pos p) {
+  std::unordered_set<Pos> visited{p};
+  Num len = 1;
+  for (char t = b[p]; t != '.'; t = b[p]) {
+    auto ds = dirs(t);
+    Pos p1 = p + ds.first;
+    if (visited.insert(p1).second) {
+      p = p1;
+      ++len;
+      continue;
+    }
+    Pos p2 = p + ds.second;
+    if (visited.insert(p2).second) {
+      p = p2;
+      ++len;
+      continue;
+    }
+    return len;
+  }
+  return std::numeric_limits<Num>::max();
 }
 
 static Board
 solve2(Board b) {
   Positions dots = b.iter() | views::filter([](auto n) { return n.v == '.'; }) | views::transform([](auto n) { return Pos{n.x, n.y}; }) | ranges::to<Positions>();
+  Num obstructions = std::count(b.begin(), b.end(), '#');
+  Num singleLoopLen = (b.end() - b.begin()) - obstructions;
   int i = 0;
-  while (i >= 0) {
-    while (i >= 0 && i < dots.size()) {
-      Pos p = dots[i];
-      if ((b[p] = next(b, p)) == '.') {
-        --i;
-      } else {
-        ++i;
-      }
+  while (i >= 0 && i < dots.size()) {
+    Pos p = dots[i];
+    if ((b[p] = next(b, p)) == '.') {
+      --i;
+    } else if (loopLen(b, p) < singleLoopLen) {
+      b[p] = '.';
+      --i;
+    } else {
+      ++i;
     }
-    println("cost: {}\n{}", cost(b), b);
-    if (isSingleLoop(b)) {
-      return b;
-    }
-    --i;
   }
   return b;
 }
@@ -220,10 +251,7 @@ main() {
   Board board(lines, '#');
 
   board = solve1(board);
-  println("{}", board);
-
-  // println("1: {}", cost(board));
-  println("---");
+  println("1: {}", cost(board));
   println("2: {}", cost(solve2(board)));
   return 0;
 }
