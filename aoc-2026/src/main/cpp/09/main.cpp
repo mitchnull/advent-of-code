@@ -202,15 +202,18 @@ static Num
 loopLen(const Board& b, Pos p) {
   std::unordered_set<Pos> visited{p};
   Num len = 1;
-  for (char t = b[p]; t != '.'; t = b[p]) {
-    auto ds = dirs(t);
+  while (true) {
+    auto ds = dirs(b[p]);
     Pos p1 = p + ds.first;
+    Pos p2 = p + ds.second;
+    if (b[p1] == '.' || b[p2] == '.') {
+      break;
+    }
     if (visited.insert(p1).second) {
       p = p1;
       ++len;
       continue;
     }
-    Pos p2 = p + ds.second;
     if (visited.insert(p2).second) {
       p = p2;
       ++len;
