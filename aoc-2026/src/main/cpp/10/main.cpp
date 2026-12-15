@@ -100,16 +100,12 @@ solve2(const Board& b) {
       shelters.emplace_back(x, b.h() - 2);
     }
   }
-  println("@@@ robots: {}, shelters: {}\n{}", robots, shelters, b);
   std::unordered_map<Places, Num> lens{{robots, 0}};
   Q2 q;
   q.emplace(robots, 0, h(robots, shelters));
   while (!q.empty()) {
     Node2 n = q.top();
     q.pop();
-    if (lens[n.places] < n.len) {
-      continue;
-    }
     if (n.places == shelters) {
       return lens[shelters];
     }
@@ -118,13 +114,6 @@ solve2(const Board& b) {
       if (auto it = lens.find(np); it == lens.end() || n.len + 1 < it->second) {
         lens[np] = n.len + 1;
         q.emplace(np, n.len + 1, robots.size() * (n.len + 1) + h(np, shelters));
-        {
-          Board bb = b;
-          for (Pos p : np) {
-            bb[p] = '*';
-          }
-          println("@@@ adding {}, len: {}, score: {}\n{}", np, n.len + 1, n.len + 1 + h(np, shelters), bb);
-        }
       }
     }
   }
