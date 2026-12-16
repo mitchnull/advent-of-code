@@ -54,19 +54,19 @@ bfs(const Board& b, Pos shelter, PosCosts& posCosts) {
 }
 
 static Num
-h(const Places& robots, const PosCosts& posCosts) {
-  return std::transform_reduce(robots.begin(), robots.end(), 0, std::plus<>{}, [&](Pos p) { return posCosts.at(p); });
-}
-
-static Num
 solve1(const Board& b, const Positions& robots, const Positions& shelters, PosCosts& posCosts) {
   for (auto  sp : shelters) {
     bfs(b, sp, posCosts);
   }
-  return h(robots, posCosts);
+  return std::transform_reduce(robots.begin(), robots.end(), 0, std::plus<>{}, [&](Pos p) { return posCosts.at(p); });
 }
 
 /* ------------------------------------------------------------------------ */
+
+static Num
+h(const Places& robots, const PosCosts& posCosts) {
+  return std::transform_reduce(robots.begin(), robots.end(), 0, [](Num a, Num b) { return std::max(a, b); }, [&](Pos p) { return posCosts.at(p); });
+}
 
 static Places
 step(const Board& b, Places places, Dir d, const PosCosts& posCosts) {
@@ -81,18 +81,22 @@ step(const Board& b, Places places, Dir d, const PosCosts& posCosts) {
 
 static Num
 solve2(const Board& b, const Positions& robots, const Positions& shelters, const PosCosts& posCosts) {
-  std::unordered_set<Places> lens{{robots}};
+  std::unordered_map<Places, Num> lens{{robots, 0}};
   Q2 q;
   q.emplace(robots, 0, h(robots, posCosts));
   while (!q.empty()) {
     Node2 n = q.top();
     q.pop();
+    if (n.len > lens[n.places]) {
+      continue;
+    } else if (n.places == shelters) {
+      return n.len;
+    }
     for (Dir d : DIRS) {
       Places np = step(b, n.places, d, posCosts);
-      if (np == shelters) {
-        return n.len + 1;
-      } else if (lens.insert(np).second) {
-        q.emplace(np, n.len + 1, robots.size() * (n.len + 1) + h(np, posCosts));
+      if (auto it = lens.find(np); it == lens.end() || n.len + 1 < it->second) {
+        lens[np] = n.len + 1;
+        q.emplace(np, n.len + 1, n.len + 1 + h(np, posCosts));
       }
     }
   }
