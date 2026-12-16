@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <deque>
 #include <numeric>
 #include <queue>
@@ -82,26 +81,23 @@ step(const Board& b, Places places, Dir d, const PosCosts& posCosts) {
 
 static Num
 solve2(const Board& b, const Positions& robots, const Positions& shelters, const PosCosts& posCosts) {
-  std::unordered_map<Places, Num> lens{{robots, 0}};
+  std::unordered_set<Places> lens{{robots}};
   Q2 q;
   q.emplace(robots, 0, h(robots, posCosts));
   while (!q.empty()) {
     Node2 n = q.top();
     q.pop();
-    if (n.places == shelters) {
-      return lens[shelters];
-    }
     for (Dir d : DIRS) {
       Places np = step(b, n.places, d, posCosts);
-      if (auto it = lens.find(np); it == lens.end() || n.len + 1 < it->second) {
-        lens[np] = n.len + 1;
+      if (np == shelters) {
+        return n.len + 1;
+      } else if (lens.insert(np).second) {
         q.emplace(np, n.len + 1, robots.size() * (n.len + 1) + h(np, posCosts));
       }
     }
   }
-  return lens[shelters];
+  return 0;
 }
-
 
 /* ------------------------------------------------------------------------ */
 
