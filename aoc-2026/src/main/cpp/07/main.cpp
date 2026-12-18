@@ -1,62 +1,109 @@
 #include <iostream>
+#include <numeric>
 #include <regex>
 #include <string>
 #include <unordered_map>
-#include <z3++.h>
+#include <valarray>
 #include "../utils.h"
-
-using Exprs = std::unordered_map<string, z3::expr>;
 
 static const auto R_AT = std::regex("([A-Z]*) is at ([0-9+-]*),([0-9+-]*)");
 static const auto R_FROM = std::regex("([A-Z]*) is ([0-9+-]*),([0-9+-]*) from ([A-Z]*)");
 static const auto R_BETWEEN = std::regex("([A-Z]*) is between ([A-Z]*) and ([A-Z]*)");
 
-static z3::expr
-expr(z3::context& ctx, Exprs& exprs, string_view label, string_view coord) {
-  string name = std::format("{}_{}", label, coord);
-  if (auto it = exprs.find(name); it != exprs.end()) {
+using Num = std::int64_t;
+using Idxs = std::unordered_map<string, int>;
+using VA = std::valarray<Num>;
+using Mat = std::vector<VA>;
+
+static void
+degauss(Mat &g, std::vector<int>& order) {
+  for (int i = 0; i < g.size();) {
+    if (g[i][i] == 0) {
+      for (int k = i + 1; k < g.front().size() - 1; ++k) {
+        if (g[i][k] != 0) {
+          for (int j = 0; j < g.size(); ++j) {
+            std::swap(g[j][i], g[j][k]);
+          }
+          std::swap(order[i], order[k]);
+          break;
+        }
+      }
+    }
+    if (g[i][i] == 0) {
+      g.erase(g.begin() + i);
+      continue;
+    }
+    for (int j = i + 1; j < g.size(); ++j) {
+      if (g[j][i] != 0) {
+        int lcm = std::lcm(g[j][i], g[i][i]);
+        g[j] = g[j] * (lcm / g[j][i]) - g[i] * (lcm / g[i][i]);
+      }
+    }
+    ++i;
+  }
+  for (int i = g.size() - 1; i > 0; --i) {
+    for (int j = i - 1; j >= 0; --j) {
+      if (g[j][i] != 0) {
+        int lcm = std::lcm(g[j][i], g[i][i]);
+        g[j] = g[j] * (lcm / g[j][i]) - g[i] * (lcm / g[i][i]);
+      }
+    }
+  }
+}
+
+static int
+idx(Idxs &idxs, const string& key) {
+  if (auto it = idxs.find(key); it != idxs.end()) {
     return it->second;
   }
-  z3::expr e = ctx.real_const(name.c_str());
-  exprs.emplace(name, e);
-  return e;
+  return idxs[key] = idxs.size();
+}
+
+static Pos
+findResult(const Mat& mat, const std::vector<int>& order, const Idxs& idxs, const string& key) {
+  int i = ranges::find(order, idxs.at(key)) - order.begin();
+  return {static_cast<int>(mat[i][idxs.size()] / mat[i][i]), static_cast<int>(mat[i][idxs.size() + 1] / mat[i][i])};
 }
 
 int
 main() {
-  z3::context ctx;
-  z3::solver s{ctx};
-  Exprs exprs;
+  Idxs idxs;
+  std::string line;
+  std::vector<std::vector<std::pair<int, int>>> eqs;
+  std::vector<Pos> ps;
   std::smatch match;
-  string text;
-  while (std::getline(std::cin, text)) {
-    if (std::regex_match(text, match, R_AT)) {
-      z3::expr x = expr(ctx, exprs, match[1].str(), "x");
-      z3::expr y = expr(ctx, exprs, match[1].str(), "y");
-      s.add(x == std::stoi(match[2]));
-      s.add(y == std::stoi(match[3]));
-    } else if (std::regex_match(text, match, R_FROM)) {
-      z3::expr x = expr(ctx, exprs, match[1].str(), "x");
-      z3::expr y = expr(ctx, exprs, match[1].str(), "y");
-      z3::expr fx = expr(ctx, exprs, match[4].str(), "x");
-      z3::expr fy = expr(ctx, exprs, match[4].str(), "y");
-      s.add(x == fx + std::stoi(match[2]));
-      s.add(y == fy + std::stoi(match[3]));
-    } else if (std::regex_match(text, match, R_BETWEEN)) {
-      z3::expr x = expr(ctx, exprs, match[1].str(), "x");
-      z3::expr y = expr(ctx, exprs, match[1].str(), "y");
-      z3::expr x2 = expr(ctx, exprs, match[2].str(), "x");
-      z3::expr y2 = expr(ctx, exprs, match[2].str(), "y");
-      z3::expr x3 = expr(ctx, exprs, match[3].str(), "x");
-      z3::expr y3 = expr(ctx, exprs, match[3].str(), "y");
-      s.add(x == (x2 + x3) / 2);
-      s.add(y == (y2 + y3) / 2);
+  while (std::getline(std::cin, line)) {
+    if (std::regex_match(line, match, R_AT)) {
+      eqs.push_back({{1, idx(idxs, match[1])}});
+      ps.emplace_back(std::stoi(match[2]), std::stoi(match[3]));
+    } else if (std::regex_match(line, match, R_FROM)) {
+      eqs.push_back({{1, idx(idxs, match[1])}, {-1, idx(idxs, match[4])}});
+      ps.emplace_back(std::stoi(match[2]), std::stoi(match[3]));
+    } else if (std::regex_match(line, match, R_BETWEEN)) {
+      eqs.push_back({{2, idx(idxs, match[1])}, {-1, idx(idxs, match[2])}, {-1, idx(idxs, match[3])}});
+      ps.emplace_back(0, 0);
     }
   }
-  s.check();
-  z3::model model = s.get_model();
-  println("1: {},{}", model.eval(expr(ctx, exprs, "SHOVEL", "x")).as_int64(), model.eval(expr(ctx, exprs, "SHOVEL", "y")).as_int64());
-  println("2: {},{}", model.eval(expr(ctx, exprs, "X", "x")).as_int64(), model.eval(expr(ctx, exprs, "X", "y")).as_int64());
+
+  int N = idxs.size();
+  Mat mat;
+  for (int i = 0; i < eqs.size(); ++i) {
+    VA va = VA(N + 2);
+    for (auto c : eqs[i]) {
+      va[c.second] = c.first;
+    }
+    va[N] = ps[i].x;
+    va[N + 1] = ps[i].y;
+    mat.push_back(va);
+  }
+  auto order = views::iota(0) | views::take(idxs.size()) | ranges::to<std::vector<int>>();
+  degauss(mat, order);
+
+  Pos res1 = findResult(mat, order, idxs, "SHOVEL");
+  Pos res2 = findResult(mat, order, idxs, "X");
+
+  println("1: {},{}", res1.x, res1.y);
+  println("2: {},{}", res2.x, res2.y);
 
   return 0;
 }
