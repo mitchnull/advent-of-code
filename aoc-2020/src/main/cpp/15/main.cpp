@@ -1,18 +1,23 @@
+#include <unordered_map>
 #include "../utils.h"
 
 using Num = int64_t;
 using Nums = std::vector<Num>;
+using Map = std::unordered_map<Num, Num>;
 
 static Num
-solve1(Nums& nums, Num count) {
-  while (nums.size() < count) {
-    if (auto it = std::find(nums.rbegin() + 1, nums.rend(), nums.back()); it != nums.rend()) {
-      nums.push_back(it - nums.rbegin());
-    } else {
-      nums.push_back(0);
-    }
+solve1(const Nums& nums, Num count) {
+  Map last;
+  Num i, n;
+  for (i = 1; i < nums.size(); ++i) {
+    last[nums[i - 1]] = i;
   }
-  return nums.back();
+  for (n = nums.back(); i < count; ++i) {
+    auto &p = last[n];
+    n = p > 0 ? i - p : 0;
+    p = i;
+  }
+  return n;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -28,6 +33,7 @@ main() {
   }
 
   println("1: {}", solve1(nums, 2020));
+  println("2: {}", solve1(nums, 30000000));
 
   return 0;
 }
