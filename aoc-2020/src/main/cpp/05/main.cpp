@@ -4,7 +4,7 @@
 using Num = int64_t;
 
 static Num
-bs(sv bsp, Num l, Num r) {
+bs(string_view bsp, Num l, Num r) {
   if (bsp.empty()) {
     return l;
   }

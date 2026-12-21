@@ -10,8 +10,7 @@
 
 namespace views = std::views;
 namespace ranges = std::ranges;
-using std::print, std::println, std::string, std::size_t;
-using sv = std::string_view;
+using std::print, std::println, std::string, std::string_view, std::size_t;
 
 /* ------------------------------------------------------------------------ */
 
