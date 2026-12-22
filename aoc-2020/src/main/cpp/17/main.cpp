@@ -1,13 +1,15 @@
 #include <numeric>
+#include <unordered_map>
 #include <unordered_set>
 #include <valarray>
 #include "../utils.h"
 
 using Num = int64_t;
 using Vec = std::valarray<int>;
-using Set = std::unordered_set<Vec,
-      decltype([](const Vec& v) { return std::accumulate(std::begin(v), std::end(v), v.size(), [](auto a, auto b) { return hashCombine(a, b); }); }),
-      decltype([](const Vec& a, const Vec& b) { return (a == b).min(); })>;
+using VecEq = decltype([](const Vec& a, const Vec& b) { return (a == b).min(); });
+using VecHash = decltype([](const Vec& v) { return std::accumulate(std::begin(v), std::end(v), v.size(), [](auto a, auto b) { return hashCombine(a, b); }); });
+using Set = std::unordered_set<Vec, VecHash, VecEq>;
+using Map = std::unordered_map<Vec, Num, VecHash, VecEq>;
 
 static bool
 inc(Vec& v) {
@@ -22,36 +24,18 @@ inc(Vec& v) {
 
 static Set
 step(Set lit, int n) {
-  Set newLit;
-  Set unlit;
+  Map counts;
   for (auto p : lit) {
-    int count = 0;
     Vec d(-1, n);
     do {
-      Vec pp = p + d;
-      if (lit.contains(pp)) {
-        ++count;
-      } else {
-        unlit.insert(pp);
-      }
+      ++counts[p + d];
     } while (inc(d));
-    if (3 <= count && count <= 4) {
-      newLit.insert(p);
-    }
   }
-  for (auto p : unlit) {
-    int count = 0;
-    Vec d(-1, n);
-    do {
-      if (lit.contains(p + d)) {
-        ++count;
-      }
-    } while (count <= 3 && inc(d));
-    if (count == 3) {
-      newLit.insert(p);
-    }
-  }
-  return newLit;
+  return counts
+    | views::filter([&](const auto& e) { return lit.contains(e.first)
+        ? 3 <= e.second && e.second <= 4
+        : e.second == 3; })
+    | views::transform(get<0>{}) | ranges::to<Set>();
 }
 
 /* ------------------------------------------------------------------------ */
