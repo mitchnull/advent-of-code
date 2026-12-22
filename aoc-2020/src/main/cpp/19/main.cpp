@@ -15,10 +15,27 @@ template<class... Ts>
 struct overloads : Ts... { using Ts::operator()...; };
 
 static string
-rebuild(const Rules& rules, string k) {
+rebuild(const Rules& rules, string k, int magicDepth = 0) {
   auto rebuildList = [&](const List& list) {
-    return ranges::fold_left(list | views::transform([&](const string &k) { return rebuild(rules, k); }), "", std::plus<>{});
+    return ranges::fold_left(list | views::transform([&](const string &k) { return rebuild(rules, k, magicDepth); }), "", std::plus<>{});
   };
+  
+  if (magicDepth > 0) {
+    if (k == "8") {
+      string r42 = rebuild(rules, "42", magicDepth);
+      return r42 + "+";
+    } else if (k == "11") {
+      string r31 = rebuild(rules, "31", magicDepth);
+      string r42 = rebuild(rules, "42", magicDepth);
+      string res = r42 + r31;
+      string tmp = res;
+      for (int i = 0; i < magicDepth; ++i) {
+        tmp = r42 + tmp + r31;
+        res = res + "|" + tmp;
+      }
+      return "(" + res + ")";
+    }
+  }
 
   const auto visitor = overloads {
       [](char ch) {
@@ -72,16 +89,20 @@ main() {
     }
   }
 
-  println("@@@ {}", rebuild(rules, "0"));
-  std::regex re = std::regex(rebuild(rules, "0"));
-  Num res1{};
+  std::regex re1 = std::regex(rebuild(rules, "0"));
+  std::regex re2 = std::regex(rebuild(rules, "0", 3));
+  Num res1{}, res2{};
   while (std::getline(std::cin, line)) {
-    if (std::regex_match(line, m, re)) {
+    if (std::regex_match(line, m, re1)) {
       ++res1;
+    }
+    if (std::regex_match(line, m, re2)) {
+      ++res2;
     }
   }
 
   println("1: {}", res1);
+  println("2: {}", res2);
 
   return 0;
 }
