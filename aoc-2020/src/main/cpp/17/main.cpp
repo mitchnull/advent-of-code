@@ -1,78 +1,66 @@
+#include <numeric>
 #include <unordered_set>
+#include <valarray>
 #include "../utils.h"
 
 using Num = int64_t;
+using Vec = std::valarray<int>;
+using Set = std::unordered_set<Vec,
+      decltype([](const Vec& v) { return std::accumulate(std::begin(v), std::end(v), v.size(), [](auto a, auto b) { return hashCombine(a, b); }); }),
+      decltype([](const Vec& a, const Vec& b) { return (a == b).min(); })>;
 
-struct Pos3 {
-  int x, y, z;
-  auto friend operator<=>(const Pos3 &a, const Pos3 &b) = default;
-};
-
-template <>
-struct std::hash<Pos3> {
-  std::size_t operator()(const Pos3 &p) const { return hashCombine(p.x, hashCombine(p.y, p.z)); }
-};
-
-template <>
-struct std::formatter<Pos3> {
-  template <typename FormatContext>
-  constexpr auto parse(FormatContext &ctx) {
-    return ctx.begin();
+static bool
+inc(Vec& v) {
+  for (auto& vv : v) {
+    if (++vv <= 1) {
+      return true;
+    }
+    vv = -1;
   }
+  return false;
+}
 
-  template <typename FormatContext>
-  constexpr auto format(const Pos3 &pos, FormatContext &ctx) const {
-    return format_to(ctx.out(), "{{{}, {}, {}}}", pos.x, pos.y, pos.z);
-  }
-};
-
-
-using Set = std::unordered_set<Pos3>;
+static bool
+isZero(const Vec& p) {
+  return std::find_if(std::begin(p), std::end(p), [](auto v) { return v != 0; }) == std::end(p);
+}
 
 static Set
-step(Set lit) {
+step(Set lit, int n) {
   Set newLit;
   Set unlit;
   for (auto p : lit) {
     int count = 0;
-    for (int x = -1; x <= 1; ++x) {
-      for (int y = -1; y <= 1; ++y) {
-        for (int z = -1; z <= 1; ++z) {
-          if (x == 0 && y == 0 && z == 0) {
-            continue;
-          }
-          Pos3 pp = {p.x + x, p.y + y, p.z + z};
-          if (lit.contains(pp)) {
-            ++count;
-          } else {
-            unlit.insert(pp);
-          }
-        }
+    Vec d(-1, n);
+    do {
+      if (isZero(d)) {
+        continue;
       }
-    }
+      Vec pp = p + d;
+      if (lit.contains(pp)) {
+        ++count;
+      } else {
+        unlit.insert(pp);
+      }
+    } while (inc(d));
     if (2 <= count && count <= 3) {
       newLit.insert(p);
     }
   }
   for (auto p : unlit) {
     int count = 0;
-    for (int x = -1; x <= 1; ++x) {
-      for (int y = -1; y <= 1; ++y) {
-        for (int z = -1; z <= 1; ++z) {
-          if (x == 0 && y == 0 && z == 0) {
-            continue;
-          }
-          Pos3 pp = {p.x + x, p.y + y, p.z + z};
-          if (lit.contains(pp) && ++count > 3) {
-            goto next;
-          }
-        }
+    Vec d(-1, n);
+    do {
+      if (isZero(d)) {
+        continue;
       }
-    }
+      if (lit.contains(p + d)) {
+        ++count;
+      }
+    } while (count <= 3 && inc(d));
     if (count == 3) {
       newLit.insert(p);
     }
-next:
   }
   return newLit;
 }
@@ -81,23 +69,27 @@ next:
 
 int
 main() {
-  Set lit;
+  Set lit3;
+  Set lit4;
   std::string line;
   int y = 0;
   while (std::getline(std::cin, line)) {
     for (int x = 0; x < line.size(); ++x) {
       if (line[x] == '#') {
-        lit.emplace(x, y, 0);
+        lit3.insert({x, y, 0});
+        lit4.insert({x, y, 0, 0});
       }
     }
     ++y;
   }
 
   for (int i = 0; i < 6; ++i) {
-    lit = step(lit);
+    lit3 = step(lit3, 3);
+    lit4 = step(lit4, 4);
   }
 
-  println("1: {}", lit.size());
+  println("1: {}", lit3.size());
+  println("1: {}", lit4.size());
 
   return 0;
 }
