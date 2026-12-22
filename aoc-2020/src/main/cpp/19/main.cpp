@@ -90,7 +90,7 @@ main() {
   }
 
   std::regex re1 = std::regex(rebuild(rules, "0"));
-  std::regex re2 = std::regex(rebuild(rules, "0", 3));
+  std::regex re2 = std::regex(rebuild(rules, "0", 5));
   Num res1{}, res2{};
   while (std::getline(std::cin, line)) {
     if (std::regex_match(line, m, re1)) {
