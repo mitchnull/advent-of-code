@@ -20,11 +20,6 @@ inc(Vec& v) {
   return false;
 }
 
-static bool
-isZero(const Vec& p) {
-  return std::find_if(std::begin(p), std::end(p), [](auto v) { return v != 0; }) == std::end(p);
-}
-
 static Set
 step(Set lit, int n) {
   Set newLit;
@@ -33,9 +28,6 @@ step(Set lit, int n) {
     int count = 0;
     Vec d(-1, n);
     do {
-      if (isZero(d)) {
-        continue;
-      }
       Vec pp = p + d;
       if (lit.contains(pp)) {
         ++count;
@@ -43,7 +35,7 @@ step(Set lit, int n) {
         unlit.insert(pp);
       }
     } while (inc(d));
-    if (2 <= count && count <= 3) {
+    if (3 <= count && count <= 4) {
       newLit.insert(p);
     }
   }
@@ -51,9 +43,6 @@ step(Set lit, int n) {
     int count = 0;
     Vec d(-1, n);
     do {
-      if (isZero(d)) {
-        continue;
-      }
       if (lit.contains(p + d)) {
         ++count;
       }
