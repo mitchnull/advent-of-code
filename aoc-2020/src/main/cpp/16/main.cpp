@@ -1,5 +1,6 @@
 #include "../utils.h"
 #include <algorithm>
+#include <cassert>
 #include <regex>
 #include <unordered_map>
 
@@ -36,37 +37,36 @@ isAnyValid(Num v, const Fields& fields) {
 
 static bool
 isValid(const Fields& fields, const Tickets& tickets, const string& fn, int i) {
-  static std::unordered_map<std::pair<string, int>, bool> cache;
-  auto key = std::make_pair(fn, i);
-  if (auto it = cache.find(key); it != cache.end()) {
-    return it->second;
-  }
   for (auto& t : tickets) {
     if (!isAnyValid(t[i], fields.at(fn))) {
-      return cache[key] = false;
+      return false;
     }
   }
-  return cache[key] = true;
+  return true;
 }
 
-static bool
-findOrder(const Fields& fields, const Tickets& tickets, std::vector<string>& fns, int i) {
-  for (int j = i; j < fns.size(); ++j) {
-    if (isValid(fields, tickets, fns[j], i)) {
-      std::swap(fns[j], fns[i]);
-      if (findOrder(fields, tickets, fns, i + 1)) {
-        return true;
-      }
-    }
-  }
-  return i == fns.size();
-}
-
-static std::pair<std::vector<string>, bool>
+static std::vector<string>
 findOrder(const Fields& fields, const Tickets& tickets) {
   auto fns = fields | views::transform(get<0>{}) | ranges::to<std::vector<string>>();
-  bool found = findOrder(fields, tickets, fns, 0);
-  return {fns, found};
+  std::vector<std::pair<string, std::vector<int>>> valids;
+  for (int i = 0; i < fns.size(); ++i) {
+    std::vector<int> vs;
+    for (int j = 0; j < fns.size(); ++j) {
+      if (isValid(fields, tickets, fns[i], j)) {
+        vs.push_back(j);
+      }
+    }
+    valids.emplace_back(fns[i], vs);
+  }
+  std::sort(valids.begin(), valids.end(), [](auto& a, auto& b) { return a.second.size() < b.second.size(); });
+  for (int i = 0; i < valids.size(); ++i) {
+    assert(valids[i].second.size() == 1);
+    fns[valids[i].second.front()] = valids[i].first;
+    for (int j = i + 1; j < valids.size(); ++j) {
+      std::erase(valids[j].second, valids[i].second.front());
+    }
+  }
+  return fns;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -107,7 +107,7 @@ main() {
   }
   println("1: {}", res1);
 
-  auto [fns, found] = findOrder(fields, tickets);
+  auto fns = findOrder(fields, tickets);
   Num res2{1};
   for (int i = 0; i < mt.size(); ++i) {
     if (fns[i].starts_with("departure")) {
