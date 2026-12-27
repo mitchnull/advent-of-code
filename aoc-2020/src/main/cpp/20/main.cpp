@@ -18,6 +18,11 @@ static const Board Monster = Board(std::vector<string>{
     " #  #  #  #  #  #   ",
     });
 
+static const auto MonsterBits = Monster.iter()
+  | views::filter([](auto i) { return i.v == '#'; })
+  | views::transform([](auto i) { return Pos{i.x, i.y}; })
+  | ranges::to<std::vector<Pos>>();
+
 static Pos
 trans(Pos p) {
   return {p.y, p.x};
@@ -108,16 +113,7 @@ arrange(const Boards& boards) {
 
 static bool
 isMonster(const Board& pic, Pos p, Transform op) {
-  for (int y = 0; y < Monster.h(); ++y) {
-    for (int x = 0; x < Monster.w(); ++x) {
-      if (Monster[x, y] == '#') {
-        if (pic[op({p.x + x, p.y + y}, pic.w(), pic.h())] != '#') {
-          return false;
-        }
-      }
-    }
-  }
-  return true;
+  return ranges::all_of(MonsterBits, [&](auto mp) { return pic[op({p.x + mp.x, p.y + mp.y}, pic.w(), pic.h())] == '#'; });
 }
 
 static Num
@@ -166,7 +162,7 @@ main() {
       }
     }
   }
-  println("1: {}", ranges::fold_left(std::vector<Dir>{{0, 0}, {0, N - 1}, {N - 1 , 0}, {N - 1, N - 1}} 
+  println("1: {}", ranges::fold_left(std::vector<Dir>{{0, 0}, {0, N - 1}, {N - 1 , 0}, {N - 1, N - 1}}
         | views::transform([&](auto d) { return rm.at(corner + d); }), Num{1}, std::multiplies<>{}));
   for (auto op : Transforms) {
     if (Num monsters = countMonsters(pic, op); monsters > 0) {
