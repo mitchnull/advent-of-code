@@ -151,9 +151,25 @@ main() {
 
   auto [m, rm]= arrange(boards);
   int N = std::sqrt(boards.size());
+  int w = boards.begin()->second.w();
+  int h = boards.begin()->second.h();
   Pos corner = std::min_element(m.begin(), m.end(), [](auto &a, auto& b) { return a.second.first < b.second.first; })->second.first;
+  Board pic(N * (w - 2), N * (h - 2));
+  for (int y = 0, py = 0; y < N; ++y) {
+    for (int yy = 1; yy < h - 1; ++yy, ++py) {
+      for (int x = 0, px = 0; x < N; ++x) {
+        Num t = rm[corner + Dir{x, y}];
+        Transform op = m[t].second;
+        const auto &b = boards.at(t);
+        for (int xx = 1; xx < w - 1; ++xx) {
+          pic[px++, py] = b[op({xx, yy}, w, h)];
+        }
+      }
+    }
+  }
   println("@@@ rm: {}", rm);
   println("@@@ corner: {}", corner);
   println("!: {}", ranges::fold_left(std::array<Dir, 4>{Dir{0, 0}, {0, N - 1}, {N - 1 , 0}, {N - 1, N - 1}} | views::transform([&](auto d) { return rm.at(corner + d); }), Num{1}, std::multiplies<>{}));
+  println("pic:\n{}", pic);
   return 0;
 }
