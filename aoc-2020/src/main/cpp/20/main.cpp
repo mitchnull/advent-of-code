@@ -106,6 +106,31 @@ arrange(const Boards& boards) {
   return {m, rm};
 }
 
+static bool
+isMonster(const Board& pic, Pos p, Transform op) {
+  for (int y = 0; y < Monster.h(); ++y) {
+    for (int x = 0; x < Monster.w(); ++x) {
+      if (Monster[x, y] == '#') {
+        if (pic[op({p.x + x, p.y + y}, pic.w(), pic.h())] != '#') {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+static Num
+countMonsters(const Board& pic, Transform op) {
+  Num res{};
+  for (int y = 0; y < pic.h(); ++y) {
+    for (int x = 0; x < pic.w(); ++x) {
+      res += isMonster(pic, {x, y}, op);
+    }
+  }
+  return res;
+}
+
 /* ------------------------------------------------------------------------ */
 
 int
@@ -141,8 +166,14 @@ main() {
       }
     }
   }
-  println("!: {}", ranges::fold_left(std::vector<Dir>{{0, 0}, {0, N - 1}, {N - 1 , 0}, {N - 1, N - 1}} 
+  println("1: {}", ranges::fold_left(std::vector<Dir>{{0, 0}, {0, N - 1}, {N - 1 , 0}, {N - 1, N - 1}} 
         | views::transform([&](auto d) { return rm.at(corner + d); }), Num{1}, std::multiplies<>{}));
+  for (auto op : Transforms) {
+    if (Num monsters = countMonsters(pic, op); monsters > 0) {
+      println("2: {}", std::count(pic.begin(), pic.end(), '#') - monsters * std::count(Monster.begin(), Monster.end(), '#'));
+      return 0;
+    }
+  }
   println("pic:\n{}", pic);
   return 0;
 }
