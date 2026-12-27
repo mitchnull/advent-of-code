@@ -47,44 +47,23 @@ static const std::vector<Transform> Transforms{
 static bool
 matches(const Board &b0, Transform op0, Pos p0, const Board& b, Pos p, Dir d, Transform op) {
   while (0 <= p.x && p.x < b.w() && 0 <= p.y && p.y < b.h()) {
-    println("@@@ checking {}->{}->{}, {}->{}->{}", p0, op0(p0, b0.w(), b0.h()), b0[op0(p0, b0.w(), b0.h())], p, op(p, b.w(), b.h()), b[op(p, b.w(), b.h())]);
     if (b0[op0(p0, b0.w(), b0.h())] != b[op(p, b.w(), b.h())]) {
-      println("@@@ no match");
       return false;
     }
     p0 += d;
     p += d;
-    println("@@@ d: {}, p0: {}, p: {}", d, p0, p);
   }
-  println("@@@ match");
   return true;
 }
 
 static std::optional<Transform>
 orient(const Board &b0, Transform op0, Pos p0, const Board& b, Pos p, Dir d) {
-  int i = 0;
   for (auto op : Transforms) {
     if (matches(b0, op0, p0, b, p, d, op)) {
-      println("@@@ match : {}", i);
       return {op};
     }
-    ++i;
   }
-  println("@@@ orient: no match");
   return {};
-}
-
-static Board
-transform(const Board& b, Transform op) {
-  auto tl = op({0, 0}, b.w(), b.h());
-  auto br = op({b.w(), b.h()}, b.w(), b.h());
-  Board bb(std::max(tl.x, br.x), std::max(tl.y, br.y));
-  for (int y = 0; y < b.h(); ++y) {
-    for (int x = 0; x < b.w(); ++x) {
-      bb[x, y] = b[op(Pos(x, y), b.w(), b.h())];
-    }
-  }
-  return bb;
 }
 
 static std::pair<Map, RevMap>
@@ -115,11 +94,6 @@ arrange(const Boards& boards) {
       }
       for (auto it = tiles.begin(); it != tiles.end(); ++it) {
         if (auto op = orient(boards.at(t), tt.second, std::get<1>(d), boards.at(*it), std::get<2>(d), std::get<3>(d)); op) {
-          {
-            println("@@@ d: {}", d);
-            println("@@@ b0: {} {}\n{}", t, tt.first, transform(boards.at(t), tt.second));
-            println("@@@ b: {} {}\n{}", *it, pp, transform(boards.at(*it), tt.second));
-          }
           m[*it] = std::make_pair(pp, *op);
           rm[pp] = *it;
           q.push_back(*it);
@@ -167,9 +141,8 @@ main() {
       }
     }
   }
-  println("@@@ rm: {}", rm);
-  println("@@@ corner: {}", corner);
-  println("!: {}", ranges::fold_left(std::array<Dir, 4>{Dir{0, 0}, {0, N - 1}, {N - 1 , 0}, {N - 1, N - 1}} | views::transform([&](auto d) { return rm.at(corner + d); }), Num{1}, std::multiplies<>{}));
+  println("!: {}", ranges::fold_left(std::vector<Dir>{{0, 0}, {0, N - 1}, {N - 1 , 0}, {N - 1, N - 1}} 
+        | views::transform([&](auto d) { return rm.at(corner + d); }), Num{1}, std::multiplies<>{}));
   println("pic:\n{}", pic);
   return 0;
 }
