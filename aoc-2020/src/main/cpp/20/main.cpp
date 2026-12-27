@@ -2,32 +2,21 @@
 #include <deque>
 #include <functional>
 #include <unordered_map>
-#include <unordered_set>
 #include "../utils.h"
 
 using Num = int64_t;
 using Board = Grid<>;
 using Boards = std::unordered_map<Num, Board>;
-using Edges = std::vector<Num>;
-using Graph = std::unordered_map<Num, Edges>;
-using Ids = std::unordered_map<Num, std::unordered_set<int>>;
-using Map = std::unordered_map<Num, Pos>;
 using Q = std::deque<Num>;
+using Transform = std::function<Pos(Pos, int, int)>;
+using Map = std::unordered_map<Num, std::pair<Pos, Transform>>;
+using RevMap = std::unordered_map<Pos, Num>;
 
 static const Board Monster = Board(std::vector<string>{
     "                  # ",
     "#    ##    ##    ###",
     " #  #  #  #  #  #   ",
     });
-
-static Num
-bval(const Board& b, Pos p, Dir d) {
-  Num res{};
-  for (Pos pp = p; 0 <= pp.x && pp.x < b.w() && 0 <= pp.y && pp.y < b.h(); pp += d) {
-    res = 2 * res + (b[pp] == '#');
-  }
-  return res;
-}
 
 static Pos
 trans(Pos p) {
@@ -44,102 +33,103 @@ flop(Pos p, int w) {
   return {w - p.x - 1, p.y};
 }
 
+static const std::vector<Transform> Transforms{
+    [](Pos p, int w, int h) { return p; },
+    [](Pos p, int w, int h) { return trans(p); },
+    [](Pos p, int w, int h) { return flip(p, h); },
+    [](Pos p, int w, int h) { return flip(trans(p), w); },
+    [](Pos p, int w, int h) { return flop(p, w); },
+    [](Pos p, int w, int h) { return flop(trans(p), h); },
+    [](Pos p, int w, int h) { return flop(flip(p, h), w); },
+    [](Pos p, int w, int h) { return flop(flip(trans(p), w), h); },
+};
+
 static bool
-matches(const Board &b0, Pos p0, Board& b, Pos p, Dir d, auto op) {
+matches(const Board &b0, Transform op0, Pos p0, const Board& b, Pos p, Dir d, Transform op) {
   while (0 <= p.x && p.x < b.w() && 0 <= p.y && p.y < b.h()) {
-    if (b0[p0] != b[op(p)]) {
+    println("@@@ checking {}->{}->{}, {}->{}->{}", p0, op0(p0, b0.w(), b0.h()), b0[op0(p0, b0.w(), b0.h())], p, op(p, b.w(), b.h()), b[op(p, b.w(), b.h())]);
+    if (b0[op0(p0, b0.w(), b0.h())] != b[op(p, b.w(), b.h())]) {
+      println("@@@ no match");
       return false;
     }
     p0 += d;
     p += d;
+    println("@@@ d: {}, p0: {}, p: {}", d, p0, p);
   }
+  println("@@@ match");
   return true;
 }
 
-static void
-orient(const Board &b0, Pos p0, Board& b, Pos p, Dir d) {
-  println("@@@ orient:\n{}{}\n{}{}\n{}", b0, p0, b, p, d);
-  for (auto op : std::vector<std::function<Pos(Pos)>>{
-      [&](Pos p) { return p; },
-      [&](Pos p) { return trans(p); },
-      [&](Pos p) { return flip(p, b.w()); },
-      [&](Pos p) { return flip(trans(p), b.w()); },
-      [&](Pos p) { return flop(p, b.w()); },
-      [&](Pos p) { return flop(trans(p), b.w()); },
-      [&](Pos p) { return flop(flip(p, b.w()), b.w()); },
-      [&](Pos p) { return flop(flip(trans(p), b.w()), b.w()); },
-      }) {
-    if (matches(b0, p0, b, p, d, op)) {
-      Board bb(b.w(), b.h());
-      for (int y = 0; y < b.h(); ++y) {
-        for (int x = 0; x < b.w(); ++x) {
-          bb[x, y] = b[op(Pos(x, y))];
-        }
-      }
-      std::swap(b, bb);
-      return;
+static std::optional<Transform>
+orient(const Board &b0, Transform op0, Pos p0, const Board& b, Pos p, Dir d) {
+  int i = 0;
+  for (auto op : Transforms) {
+    if (matches(b0, op0, p0, b, p, d, op)) {
+      println("@@@ match : {}", i);
+      return {op};
     }
+    ++i;
   }
-  println("orient failure");
-  abort();
+  println("@@@ orient: no match");
+  return {};
 }
 
-static Pos
-findPos(const Map& m, const Grid<int>& tiles, const Graph& g, Boards& boards, Num t) {
-  int N = boards.at(t).w();
-  Edges nbs = g.at(t);
-  for (auto it = nbs.begin(); it != nbs.end(); ++it) {
-    if (auto ip = m.find(*it); ip != m.end()) {
-      for (auto jt = std::next(it); jt != nbs.end(); ++jt) {
-        if (auto jp = m.find(*jt); jp != m.end()) {
-          Pos p{std::max(ip->second.x, jp->second.x), std::max(ip->second.y, jp->second.y)};
-          orient(boards.at(tiles[p + Dir{0, -1}]), Pos{0, N - 1}, boards.at(t), Pos{0, 0}, Dir{1, 0});
-          return p;
-        }
-      }
-      if (tiles[ip->second + Dir{1, 0}] == 0) {
-        orient(boards.at(ip->first), Pos{0, N - 1}, boards.at(t), Pos{0, 0}, Dir{1, 0});
-        return ip->second + Dir{1, 0};
-      } else {
-        orient(boards.at(ip->first), Pos{N - 1, 0}, boards.at(t), Pos{0, 0}, Dir{0, 1});
-        return ip->second + Dir{0, 1};
-      }
+static Board
+transform(const Board& b, Transform op) {
+  auto tl = op({0, 0}, b.w(), b.h());
+  auto br = op({b.w(), b.h()}, b.w(), b.h());
+  Board bb(std::max(tl.x, br.x), std::max(tl.y, br.y));
+  for (int y = 0; y < b.h(); ++y) {
+    for (int x = 0; x < b.w(); ++x) {
+      bb[x, y] = b[op(Pos(x, y), b.w(), b.h())];
     }
   }
-  println("failure");
-  abort();
+  return bb;
 }
 
-static Num
-solve2(const Graph& g, Boards& bs) {
-  int N = std::sqrt(g.size());
-  Grid<int> tiles(N, N);
+static std::pair<Map, RevMap>
+arrange(const Boards& boards) {
   Map m;
+  RevMap rm;
   Q q;
-  auto corner = std::find_if(g.begin(), g.end(), [](const auto &n) { return n.second.size() == 2; });
-  m[corner->first] = Pos{0, 0};
-  tiles[0, 0] = corner->first;
-  q.push_back(corner->first);
+  auto tiles = boards | views::transform(get<0>()) | ranges::to<std::vector<Num>>();
+  Num t = tiles.back();
+  tiles.pop_back();
+  m[t] = std::make_pair(Pos{0, 0}, Transforms[0]);
+  rm[Pos{0, 0}] = t;
+  q.push_back(t);
   while (!q.empty()) {
     Num t = q.front();
     q.pop_front();
-    for (Num tt : g.at(t)) {
-      if (m.contains(tt)) {
+    const Board& b = boards.at(t);
+    for (auto d : std::vector<std::tuple<Dir, Pos, Pos, Dir>> {
+        {{0, -1}, {0, 0}, {0, b.h() - 1}, {1, 0}},
+        {{1, 0}, {b.w() - 1, 0}, {0, 0}, {0, 1}},
+        {{0, 1}, {0, b.h() - 1}, {0, 0}, {1, 0}},
+        {{-1, 0}, {0, 0}, {b.w() - 1, 0}, {0, 1}},
+        }) {
+      auto& tt = m[t];
+      Pos pp = tt.first + std::get<0>(d);
+      if (rm.contains(pp)) {
         continue;
       }
-      Pos pos = findPos(m, tiles, g, bs, tt);
-      m[tt] = pos;
-      tiles[pos] = tt;
-      q.push_back(tt);
+      for (auto it = tiles.begin(); it != tiles.end(); ++it) {
+        if (auto op = orient(boards.at(t), tt.second, std::get<1>(d), boards.at(*it), std::get<2>(d), std::get<3>(d)); op) {
+          {
+            println("@@@ d: {}", d);
+            println("@@@ b0: {} {}\n{}", t, tt.first, transform(boards.at(t), tt.second));
+            println("@@@ b: {} {}\n{}", *it, pp, transform(boards.at(*it), tt.second));
+          }
+          m[*it] = std::make_pair(pp, *op);
+          rm[pp] = *it;
+          q.push_back(*it);
+          tiles.erase(it);
+          break;
+        }
+      }
     }
   }
-  for (int y = 0; y < N; ++y) {
-    for (int x = 0; x < N; ++x) {
-      print("{:5}", tiles[x, y]);
-    }
-    println();
-  }
-  return 0;
+  return {m, rm};
 }
 
 /* ------------------------------------------------------------------------ */
@@ -149,8 +139,6 @@ main() {
   string str;
   Num id;
   Boards boards;
-  Ids ids;
-  Graph g;
 
   while (std::cin >> str >> id >> str) {
     std::getline(std::cin, str);
@@ -158,24 +146,14 @@ main() {
     while (std::getline(std::cin, str) && !str.empty()) {
       lines.push_back(str);
     }
-    Board b(lines);
-    ids[id].insert(std::min(bval(b, {0, 0}, {1, 0}), bval(b, {b.w() - 1, 0}, {-1, 0})));
-    ids[id].insert(std::min(bval(b, {0, b.h() - 1}, {1, 0}), bval(b, {b.w() - 1, b.h() - 1}, {-1, 0})));
-    ids[id].insert(std::min(bval(b, {0, 0}, {0, 1}), bval(b, {0, b.h() - 1}, {0, -1})));
-    ids[id].insert(std::min(bval(b, {b.w() - 1, 0}, {0, 1}), bval(b, {b.w() - 1, b.h() - 1}, {0, -1})));
-    boards.emplace(id, b);
+    boards.emplace(id, Board{lines});
   }
 
-  for (auto& [i, iis] : ids) {
-    for (auto& [j, jis] : ids) {
-      if (i != j && std::any_of(iis.begin(), iis.end(), [&](auto& iii) { return jis.contains(iii); })) {
-        g[i].push_back(j);
-      }
-    }
-  }
-
-  println("!: {}", ranges::fold_left(g | views::filter([](auto& e) { return e.second.size() == 2; }) | views::transform(get<0>{}), Num{1}, std::multiplies<>{}));
-  println("2: {}", solve2(g, boards));
-
+  auto [m, rm]= arrange(boards);
+  int N = std::sqrt(boards.size());
+  Pos corner = std::min_element(m.begin(), m.end(), [](auto &a, auto& b) { return a.second.first < b.second.first; })->second.first;
+  println("@@@ rm: {}", rm);
+  println("@@@ corner: {}", corner);
+  println("!: {}", ranges::fold_left(std::array<Dir, 4>{Dir{0, 0}, {0, N - 1}, {N - 1 , 0}, {N - 1, N - 1}} | views::transform([&](auto d) { return rm.at(corner + d); }), Num{1}, std::multiplies<>{}));
   return 0;
 }
