@@ -102,7 +102,8 @@ arrange(const Boards& boards) {
           m[*it] = std::make_pair(pp, *op);
           rm[pp] = *it;
           q.push_back(*it);
-          tiles.erase(it);
+          std::iter_swap(it, std::prev(tiles.end()));
+          tiles.pop_back();
           break;
         }
       }
@@ -138,10 +139,8 @@ main() {
     for (int yy = 1; yy < h - 1; ++yy, ++py) {
       for (int x = 0, px = 0; x < N; ++x) {
         Num t = rm[corner + Dir{x, y}];
-        Transform op = m[t].second;
-        const auto &b = boards.at(t);
         for (int xx = 1; xx < w - 1; ++xx) {
-          pic[px++, py] = b[op({xx, yy}, w, h)];
+          pic[px++, py] = boards.at(t)[m[t].second({xx, yy}, w, h)];
         }
       }
     }
