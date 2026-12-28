@@ -41,18 +41,10 @@ main() {
     ranges::copy(ingred, std::inserter(ingreds, ingreds.end()));
     foods.push_back(std::make_pair(std::move(ingred), std::move(allerg)));
   }
-  println("@@@ foods: {}", foods);
-  println("@@@ allAllergs: {}", allergs);
-  println("@@@ {}", allergs | views::transform([&](auto s) {
-        auto v = foods | views::filter([&](auto &f) { return ranges::find(f.second, s) != f.second.end(); }) | views::transform([](auto& f) { return f.second.size(); });
-        return std::make_tuple(s,
-          std::transform_reduce(foods.begin(), foods.end(), 0, std::plus<>{}, [&](auto& f) { return ranges::find(f.second, s) != f.second.end(); }),
-          *ranges::min_element(v)); }));
   std::vector<std::pair<string, Strings>> mapping;
   for (auto allerg : allergs) {
     auto v = foods | views::filter([&](auto &f) { return f.second.contains(allerg); }) | views::transform(get<0>());
     auto s = std::reduce(std::next(v.begin()), v.end(), v.front(), ::intersect);
-    println("@@@ {} -> {}", allerg, s);
     mapping.emplace_back(allerg, s);
   }
   Q q(std::from_range, mapping | views::filter([](auto &e) { return e.second.size() == 1; }) | views::transform([](auto& e) { return *e.second.begin(); }));
@@ -66,9 +58,8 @@ main() {
     }
   }
   ranges::sort(mapping, [](auto& a, auto& b) { return a.first < b.first; });
-  Strings knowns(std::from_range, mapping | views::transform([](auto& e) { return *e.second.begin(); }));
-  println("@@@ mapping: {}, knowns: {}", mapping, knowns);
-  println("1: {}", ranges::fold_left(foods | views::transform([&](auto& f) { return ranges::count_if(f.first, [&](auto i) { return !knowns.contains(i); }); }), Num{}, std::plus<>{}));
-  println("2: {:s}", mapping | views::transform([](auto& e) { return *e.second.begin(); }) | views::join_with(','));
+  std::vector<string> knowns(std::from_range, mapping | views::transform([](auto& e) { return *e.second.begin(); }));
+  println("1: {}", ranges::fold_left(foods | views::transform([&](auto& f) { return ranges::count_if(f.first, [&](auto i) { return ranges::find(knowns, i) != knowns.end(); }); }), Num{}, std::plus<>{}));
+  println("2: {:s}", knowns | views::join_with(','));
   return 0;
 }
