@@ -29,12 +29,13 @@ score(const Deck& cards) {
 }
 
 static std::pair<bool, Deck>
-play(Decks decks, auto winner, Visited& v) {
+play(Decks decks, auto winner) {
+  Visited v;
   while (!decks[0].empty() && !decks[1].empty()) {
     if (!v.insert(decks).second) {
       return std::make_pair(0, decks[0]);
     }
-    int w = winner(decks[0], decks[1], v);
+    int w = winner(decks[0], decks[1]);
     decks[w].push_back(decks[w].front());
     decks[w].push_back(decks[!w].front());
     decks[0].pop_front();
@@ -43,19 +44,13 @@ play(Decks decks, auto winner, Visited& v) {
   return decks[0].empty() ? std::make_pair(1, decks[1]) : std::make_pair(0, decks[0]);
 }
 
-static std::pair<bool, Deck>
-play(Decks decks, auto winner) {
-  Visited v;
-  return play(decks, winner, v);
-}
-
 static int
-winner1(const Deck& p1, const Deck& p2, Visited& v) {
+winner1(const Deck& p1, const Deck& p2) {
   return p2.front() > p1.front();
 }
 
 static int
-winner2(const Deck& p1, const Deck& p2, Visited &v) {
+winner2(const Deck& p1, const Deck& p2) {
   if (p1.front() >= p1.size() || p2.front() >= p2.size()) {
     return p2.front() > p1.front();
   }
