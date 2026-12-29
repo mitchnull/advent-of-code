@@ -9,16 +9,6 @@ using Decks = std::array<Deck, 2>;
 using Span = std::span<int>;
 using Visited = std::unordered_set<Decks>;
 
-template <>
-struct std::hash<Deck> {
-  std::size_t operator()(const Deck &d) const { return ranges::fold_left(d, d.size(), [](auto a, auto b) { return hashCombine(a, std::hash<int>{}(b)); }); }
-};
-
-template <>
-struct std::hash<Decks> {
-  std::size_t operator()(const Decks &ds) const { return hashCombine(std::hash<Deck>{}(ds[0]), std::hash<Deck>{}(ds[1])); }
-};
-
 static Num
 score(const Deck& cards) {
   Num res{};

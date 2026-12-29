@@ -14,19 +14,6 @@ static const auto ExtraLines = std::vector<string>{
 };
 
 using Places = std::array<std::vector<Pos>, 4>;
-template <>
-struct std::hash<Places> {
-  size_t operator()(const Places &p) const {
-    size_t res = 0;
-    for (const auto &pp : p) {
-      for (const auto &ppp : pp) {
-        res = hashCombine(res, ppp);
-      }
-    }
-    return res;
-  }
-};
-
 using Dists = std::unordered_map<Places, Num>;
 
 struct Node {

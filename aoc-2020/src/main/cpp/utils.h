@@ -1,6 +1,7 @@
 #ifndef AOC_UTILS_H
 #define AOC_UTILS_H
 
+#include <algorithm>
 #include <functional>
 #include <iostream>
 #include <print>
@@ -15,10 +16,25 @@ using std::print, std::println, std::string, std::string_view, std::size_t;
 /* ------------------------------------------------------------------------ */
 
 template <typename T>
-std::size_t
-hashCombine(std::size_t seed, const T &v) {
+constexpr std::size_t
+hashCombine(std::size_t seed, const T &v) noexcept {
   return seed ^ (std::hash<T>{}(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2));
 }
+
+template <typename T>
+struct std::hash<std::vector<T>> {
+  constexpr std::size_t operator()(const std::vector<T> &v) const noexcept { return ranges::fold_left(v, v.size(), [](const auto& a, const auto& b) { return hashCombine(a, std::hash<T>{}(b)); }); }
+};
+
+template <typename T>
+struct std::hash<std::deque<T>> {
+  constexpr std::size_t operator()(const std::deque<T> &d) const noexcept { return ranges::fold_left(d, d.size(), [](const auto& a, const auto& b) { return hashCombine(a, std::hash<T>{}(b)); }); }
+};
+
+template <typename T, size_t N>
+struct std::hash<std::array<T, N>> {
+  constexpr std::size_t operator()(const std::array<T, N> &arr) const noexcept { return ranges::fold_left(arr, arr.size(), [](const auto& a, const auto& b) { return hashCombine(a, std::hash<T>{}(b)); }); }
+};
 
 template <typename T>
 int

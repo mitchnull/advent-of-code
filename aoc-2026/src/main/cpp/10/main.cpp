@@ -12,17 +12,6 @@ using Places = std::vector<Pos>;
 using PosCosts = std::unordered_map<Pos, Num>;
 using Positions = std::vector<Pos>;
 
-template <>
-struct std::hash<Places> {
-  std::size_t operator()(const Places &places) const {
-    std::size_t h = places.size();
-    for (const auto &p : places) {
-      h = hashCombine(h, std::hash<Places::value_type>{}(p));
-    }
-    return h;
-  }
-};
-
 struct Node {
   Pos pos;
   Num len;
