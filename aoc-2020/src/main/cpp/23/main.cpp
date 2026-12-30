@@ -10,16 +10,16 @@ p(Num i) {
 
 static auto
 p(const Ring& r) {
-  return r | views::transform([](Num i) { return p(i); });
+  return r | views::transform([](Num i) { return i; });
 }
 
 static void
 debug(const Ring& r, Num cc) {
-  print("@@@ cc: {}, ", p(cc));
-  for (Num i = r[0]; i != 0; i = r[i]) {
+  print("@@@ debug: {}, ", p(cc));
+  for (Num i = r[cc], j = 0; (i != cc || true) && j < 14; i = r[i], ++j) {
     print("{}, ", p(i));
   }
-  println("{}", p(0));
+  println();
 }
 
 static int
@@ -54,18 +54,25 @@ main() {
   while (std::cin >> ch) {
     input.push_back(ch - '1');
   }
-  int last = input.size();
   Ring r(input.size());
   Ring rr(std::from_range, views::iota(1, 1000000));
+  int last = 0;
   for (Num i : input) {
     r[last] = i;
     rr[last] = i;
     last = i;
+    debug(r, input.front());
+    debug(rr, input.front());
   }
+  println("@@@ last: {} ({})", p(last), last);
   r[last] = input.front();
-  rr.back() = input.front();
   rr[last] = r.size();
+  rr.back() = input.front();
   println("@@@ input: {}\nr: {}", p(input), p(r));
+  println("@@@ r : {} ({})", p(Ring(std::from_range, r | views::take(12))), r.size());
+  debug(r, input.front());
+  println("@@@ rr: {} .. {}", p(Ring(std::from_range, rr | views::take(12))), p(Ring(std::from_range, rr | views::drop(1000000 - 5))));
+  debug(rr, input.front());
   for (int i = 0, cc = input.front(); i < 100; ++i) {
     // println("@@@ round {}", i + 1);
     cc = rot(r, cc);
@@ -77,7 +84,6 @@ main() {
   }
   println();
 
-  println("@@@ r : {} ({})", p(Ring(std::from_range, r | views::take(12))), r.size());
   println("@@@ rr: {} .. {}", p(Ring(std::from_range, rr | views::take(12))), p(Ring(std::from_range, rr | views::drop(1000000 - 5))));
   for (int i = 0, cc = input.front(); i < 10000000; ++i) {
     cc = rot(rr, cc);
