@@ -5,10 +5,10 @@ using Ring = std::vector<Num>;
 
 static Num
 rot(Ring& r, Num cc) {
-  Ring pick;
+  std::array<Num, 3> pick;
   Num nc = cc;
   for (int i = 0; i < 3; ++i) {
-    pick.push_back((nc = r[nc]));
+    pick[i] = (nc = r[nc]);
   }
   nc = r[nc];
   r[cc] = nc;
@@ -33,13 +33,12 @@ main() {
   Ring rr(std::from_range, views::iota(1, 1000000 + 1));
   Num last = 0;
   for (Num i : input) {
-    r[last] = i;
-    rr[last] = i;
+    r[last] = rr[last] = i;
     last = i;
   }
-  r[last] = input.front();
+  r[last] = rr.back() = input.front();
   rr[last] = r.size();
-  rr.back() = input.front();
+
   for (Num i = 0, cc = input.front(); i < 100; ++i) {
     cc = rot(r, cc);
   }
