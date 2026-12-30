@@ -1,26 +1,7 @@
 #include "../utils.h"
 
-using Num = int64_t;
+using Num = int32_t;
 using Ring = std::vector<Num>;
-
-static Num
-p(Num i) {
-  return i + 1;
-}
-
-static auto
-p(const Ring& r) {
-  return r | views::transform([](Num i) { return i; });
-}
-
-static void
-debug(const Ring& r, Num cc) {
-  print("@@@ debug: {}, ", p(cc));
-  for (Num i = r[cc], j = 0; (i != cc || true) && j < 14; i = r[i], ++j) {
-    print("{}, ", p(i));
-  }
-  println();
-}
 
 static Num
 rot(Ring& r, Num cc) {
@@ -59,11 +40,6 @@ main() {
   r[last] = input.front();
   rr[last] = r.size();
   rr.back() = input.front();
-  debug(r, input.front());
-  debug(rr, input.front());
-  println("@@@ {}", Ring(std::from_range, rr | views::drop(1000000 - 10)));
-  debug(rr, 999995);
-  println("@@@ size: {}", rr.size());
   for (Num i = 0, cc = input.front(); i < 100; ++i) {
     cc = rot(r, cc);
   }
@@ -73,10 +49,9 @@ main() {
   }
   println();
 
-  for (Num i = 0, cc = input.front(); i < 10000000L; ++i) {
+  for (Num i = 0, cc = input.front(); i < 10000000; ++i) {
     cc = rot(rr, cc);
   }
-  println("@@@ {}, {}", p(rr[0]), p(rr[rr[0]]));
-  println("2: {}", static_cast<long>(rr[0] + 1) * (rr[rr[0]] + 1));
+  println("2: {}", static_cast<std::int64_t>(rr[0] + 1) * (rr[rr[0]] + 1));
   return 0;
 }
